@@ -59,7 +59,7 @@ std::enable_if_t<std::is_floating_point_v<TType>, PWROWG_NAMESPACE::timestamp>
 PWROWG_DETAIL_NAMESPACE::igcl_sensor::make_timestamp(_In_ const TType value) {
     // Note: Adding the '_offset' is a major hazard here as this is not
     // following the documentation. We think this is a bug in IGCL
-    // (documentation or cod). If it is fixed in code, the following will
+    // (documentation or code). If it is fixed in code, the following will
     // produce wrong results that are way off into the future. The assertion
     // should catch this situation in debug builds.
     assert(value < timestamp::now() - std::chrono::hours(1));

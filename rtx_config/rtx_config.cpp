@@ -101,7 +101,7 @@ int _tmain(const int argc, const TCHAR **argv) {
 #else /* defined(_WIN32) */
         std::cout << "Usage: rtx_config --save <output path>" << std::endl;
         std::cout << "Usage: rtx_config --restore <input path>" << std::endl;
-        std::cout << "Usage: rtx_config --zero_adjust <sensor configuration> "
+        std::cout << "Usage: rtx_config --zero-adjust <sensor configuration> "
             << "[--apply] "
             << "[--degauss-time <seconds>] "
             << "[--horizontal <seconds>] "
