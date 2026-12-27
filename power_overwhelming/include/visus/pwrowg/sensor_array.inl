@@ -12,7 +12,7 @@ template<class TPredicate>
 PWROWG_NAMESPACE::sensor_array
 PWROWG_NAMESPACE::sensor_array::for_matches(
         _In_ sensor_array_configuration&& config,
-        _In_ const TPredicate predicate) {
+        _In_ TPredicate&& predicate) {
     std::vector<sensor_description> descs;
     descs.resize(all_descriptions(nullptr, 0, config));
 
@@ -24,7 +24,9 @@ PWROWG_NAMESPACE::sensor_array::for_matches(
     auto end = (cnt < descs.size()) ? descs.begin() + cnt : descs.end();
 
     // Select the sensors matching the predicate and create the array.
-    end = std::partition(descs.begin(), end, predicate);
+    end = std::partition(descs.begin(),
+        end,
+        std::forward<TPredicate>(predicate));
     cnt = std::distance(descs.begin(), end);
 
     return sensor_array(std::move(config), descs.data(), cnt);

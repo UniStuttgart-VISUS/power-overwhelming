@@ -16,6 +16,7 @@
 #include "visus/pwrowg/sensor_array_configuration.h"
 #include "visus/pwrowg/sensor_controller.h"
 #include "visus/pwrowg/sensor_description.h"
+#include "visus/pwrowg/sensor_selector.h"
 
 
 /* Forward declarations*/
@@ -80,7 +81,23 @@ public:
     /// <returns>A new sensor array.</returns>
     template<class TPredicate> static sensor_array for_matches(
         _Inout_ sensor_array_configuration&& config,
-        _In_ const TPredicate predicate);
+        _In_ TPredicate&& predicate);
+
+    /// <summary>
+    /// Create a sensor array for all <see cref="sensor_description" />s matching
+    /// the given <paramref name="selector" />.
+    /// </summary>
+    /// <param name="config">The array configuration detailing the behaviour of
+    /// the sensors that are retrieved.</param>
+    /// <param name="selector">The selector selecting the sensors that are
+    /// included in the array.</param>
+    /// <reutrns>A new sensor array.</returns>
+    static inline sensor_array for_selection(
+            _Inout_ sensor_array_configuration&& config,
+            _In_ const sensor_selector& selector) {
+        return for_matches(std::move(config), 
+            [&selector](const sensor_description& d) { return selector(d); });
+    }
 
     /// <summary>
     /// Initialises a new, but invalid instance.
