@@ -6,11 +6,6 @@
 
 #include "visus/pwrowg/sensor_selector.h"
 
-#include <algorithm>
-#include <cassert>
-#include <memory>
-#include <vector>
-
 #include "visus/pwrowg/sensor_selector_builder.h"
 #include "visus/pwrowg/trace.h"
 
@@ -22,7 +17,7 @@ PWROWG_NAMESPACE::sensor_selector&
 PWROWG_NAMESPACE::sensor_selector::operator =(
         _Inout_ sensor_selector&& rhs) noexcept {
     if (this != std::addressof(rhs)) {
-        this->clear();
+        delete this->_root;
         this->_root = rhs._root;
         rhs._root = nullptr;
     }
@@ -43,13 +38,4 @@ bool PWROWG_NAMESPACE::sensor_selector::operator ()(
     }
 
     return this->_root->operator ()(desc);
-}
-
-
-/*
- * PWROWG_NAMESPACE::sensor_selector::clear
- */
-void PWROWG_NAMESPACE::sensor_selector::clear(void) noexcept {
-    delete this->_root;
-    this->_root = nullptr;
 }

@@ -9,12 +9,12 @@
 #pragma once
 
 #include "visus/pwrowg/guid.h"
+#include "visus/pwrowg/sensor_selector.h"
 #include "visus/pwrowg/sensor_type.h"
 
 
 // Forward declarations.
 PWROWG_NAMESPACE_BEGIN
-class sensor_description;
 class sensor_selector_builder;
 PWROWG_NAMESPACE_END
 
@@ -157,9 +157,3 @@ public:
 PWROWG_NAMESPACE_END
 
 #endif /* !defined(_PWROWG_SENSOR_SELECTOR_BUILDER_H) */
-
-
-inline void hugo() {
-    visus::pwrowg::sensor_selector_builder builder;
-    auto b = builder.by_vendor(L"NVIDIA");
-}

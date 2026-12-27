@@ -23,6 +23,13 @@ namespace detail { struct sensor_selector_node; }
 /// Implements a runtime decision tree which sensor should be included in a
 /// <see cref="sensor_array" />.
 /// </summary>
+/// <remarks>
+/// The <see cref="sensor_selector" /> is a functor object that implements a
+/// dynamic decision tree to determine whether a sensor should be included in a
+/// <see cref="sensor_array" />. The tree can be built using an instance of the
+/// <see cref="sensor_selector_builder" />. All default constructed instances
+/// will accept all sensors.
+/// </remarks>
 class POWER_OVERWHELMING_API sensor_selector final {
 
 public:
@@ -45,7 +52,7 @@ public:
     /// Finalises the instance.
     /// </summary>
     inline ~sensor_selector(void) noexcept {
-        this->clear();
+        delete this->_root;
     }
 
     /// <summary>
@@ -70,8 +77,6 @@ private:
     /// </summary>
     inline sensor_selector(_In_opt_ detail::sensor_selector_node *root) noexcept
         : _root(root) { }
-
-    void clear(void) noexcept;
 
     detail::sensor_selector_node *_root;
 

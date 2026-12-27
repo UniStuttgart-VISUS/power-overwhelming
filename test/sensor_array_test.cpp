@@ -11,6 +11,7 @@
 #include <visus/pwrowg/nvml_configuration.h>
 #include <visus/pwrowg/sensor_array.h>
 #include <visus/pwrowg/sensor_filters.h>
+#include <visus/pwrowg/sensor_selector_builder.h>
 #include <visus/pwrowg/tinkerforge_configuration.h>
 
 
@@ -122,6 +123,19 @@ public:
         sensor_array sensors(std::move(config), descs.data(), descs.size());
         Assert::IsNotNull(sensors.controller<marker_configuration>(), L"Have marker controller", LINE_INFO());
         Assert::IsTrue(sensors.controller<emi_configuration>() == nullptr, L"Do not have EMI controller", LINE_INFO());
+    }
+
+    TEST_METHOD(test_for_selection) {
+        {
+            sensor_array_configuration config;
+
+            auto selection = sensor_selector_builder().of_type(sensor_type::current);
+
+            auto sensors = sensor_array::for_matches(std::move(config), is_current_sensor);
+            for (std::size_t i = 0; i < sensors.size(); ++i) {
+                Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::current), L"Is correct type", LINE_INFO());
+            }
+        }
     }
 };
 
