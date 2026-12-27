@@ -11,47 +11,8 @@
 #include <memory>
 #include <vector>
 
+#include "visus/pwrowg/sensor_selector_builder.h"
 #include "visus/pwrowg/trace.h"
-
-
-PWROWG_DETAIL_NAMESPACE_BEGIN
-
-/// <summary>
-/// The interface of a node in the selection tree.
-/// </summary>
-struct sensor_selection_node {
-    virtual ~sensor_selection_node(void) noexcept = default;
-    virtual bool operator ()(_In_ const sensor_description& desc) const = 0;
-};
-
-
-/// <summary>
-/// A selection node that requires all child nodes to accept the sensor.
-/// </summary>
-struct sensor_selection_conjunction_node final : public sensor_selection_node {
-    std::vector<std::unique_ptr<sensor_selection_node>> conditions;
-    bool operator ()(_In_ const sensor_description& desc) const override;
-};
-
-
-/// <summary>
-/// A selection node that requires at least one child node to accept the sensor.
-/// </summary>
-struct sensor_selection_disjunction_node final : public sensor_selection_node {
-    std::vector<std::unique_ptr<sensor_selection_node>> conditions;
-    bool operator ()(_In_ const sensor_description& desc) const override;
-};
-
-
-/// <summary>
-/// A selection node that negates the result of its child node.
-/// </summary>
-struct sensor_selection_negation_node final : public sensor_selection_node {
-    std::unique_ptr<sensor_selection_node> condition;
-    bool operator ()(_In_ const sensor_description& desc) const override;
-};
-
-PWROWG_DETAIL_NAMESPACE_END
 
 
 /*
@@ -91,44 +52,4 @@ bool PWROWG_NAMESPACE::sensor_selector::operator ()(
 void PWROWG_NAMESPACE::sensor_selector::clear(void) noexcept {
     delete this->_root;
     this->_root = nullptr;
-}
-
-
-/*
- * PWROWG_DETAIL_NAMESPACE::sensor_selection_conjunction_node::operator ()
- */
-bool PWROWG_DETAIL_NAMESPACE::sensor_selection_conjunction_node::operator ()(
-        _In_ const sensor_description& desc) const {
-    return std::all_of(
-        this->conditions.cbegin(),
-        this->conditions.cend(),
-        [&desc](const std::unique_ptr<sensor_selection_node>& c) {
-            assert(c != nullptr);
-            return c->operator ()(desc);
-        });
-}
-
-
-/*
- * PWROWG_DETAIL_NAMESPACE::sensor_selection_disjunction_node::operator ()
- */
-bool PWROWG_DETAIL_NAMESPACE::sensor_selection_disjunction_node::operator ()(
-        _In_ const sensor_description& desc) const {
-    return std::any_of(
-        this->conditions.cbegin(),
-        this->conditions.cend(),
-        [&desc](const std::unique_ptr<sensor_selection_node>& c) {
-            assert(c != nullptr);
-            return c->operator ()(desc);
-        });
-}
-
-
-/*
- * PWROWG_DETAIL_NAMESPACE::sensor_selection_negation_node::operator ()
- */
-bool PWROWG_DETAIL_NAMESPACE::sensor_selection_negation_node::operator ()(
-        _In_ const sensor_description& desc) const {
-    assert(this->condition != nullptr);
-    return !this->condition->operator ()(desc);
 }

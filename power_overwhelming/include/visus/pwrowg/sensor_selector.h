@@ -8,14 +8,15 @@
 #define _PWROWG_SENSOR_SELECTOR_H
 #pragma once
 
-#include "visus/pwrowg/sensor_description.h"
+#include "visus/pwrowg/api.h"
 
 
 PWROWG_NAMESPACE_BEGIN
 
-// Forward declarations
+// Forward declarations.
 class sensor_description;
-namespace detail { struct sensor_selection_node; }
+class sensor_selector_builder;
+namespace detail { struct sensor_selector_node; }
 
 
 /// <summary>
@@ -29,7 +30,7 @@ public:
     /// <summary>
     /// Initialises a new instance.
     /// </summary>
-    inline sensor_selector(void) noexcept : _root(nullptr) { }
+    inline sensor_selector(void) noexcept : sensor_selector(nullptr) { }
 
     /// <summary>
     /// Initialise from move.
@@ -64,9 +65,17 @@ public:
 
 private:
 
+    /// <summary>
+    /// Initialises a new instance.
+    /// </summary>
+    inline sensor_selector(_In_opt_ detail::sensor_selector_node *root) noexcept
+        : _root(root) { }
+
     void clear(void) noexcept;
 
-    detail::sensor_selection_node *_root;
+    detail::sensor_selector_node *_root;
+
+    friend class sensor_selector_builder;
 };
 
 PWROWG_NAMESPACE_END
