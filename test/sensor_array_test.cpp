@@ -11,7 +11,6 @@
 #include <visus/pwrowg/nvml_configuration.h>
 #include <visus/pwrowg/sensor_array.h>
 #include <visus/pwrowg/sensor_filters.h>
-#include <visus/pwrowg/sensor_selector_builder.h>
 #include <visus/pwrowg/tinkerforge_configuration.h>
 
 
@@ -129,11 +128,36 @@ public:
         {
             sensor_array_configuration config;
 
-            auto selection = sensor_selector_builder().of_type(sensor_type::current);
+            auto selection = sensor_selector::from_type(sensor_type::current);
 
-            auto sensors = sensor_array::for_matches(std::move(config), is_current_sensor);
+            auto sensors = sensor_array::for_selection(std::move(config), selection);
             for (std::size_t i = 0; i < sensors.size(); ++i) {
                 Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::current), L"Is correct type", LINE_INFO());
+            }
+        }
+
+        {
+            sensor_array_configuration config;
+
+            auto selection = sensor_selector::conjunction(
+                sensor_selector::from_type(sensor_type::power),
+                sensor_selector::from_type(sensor_type::software));
+
+            auto sensors = sensor_array::for_selection(std::move(config), selection);
+            for (std::size_t i = 0; i < sensors.size(); ++i) {
+                Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::power), L"Is power sensor", LINE_INFO());
+                Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::software), L"Is software sensor", LINE_INFO());
+            }
+        }
+
+        {
+            sensor_array_configuration config;
+
+            auto selection = sensor_selector::negation(sensor_selector::from_type(sensor_type::current));
+
+            auto sensors = sensor_array::for_selection(std::move(config), selection);
+            for (std::size_t i = 0; i < sensors.size(); ++i) {
+                Assert::IsFalse(sensors[i].is_sensor_type(sensor_type::current), L"Is correct type", LINE_INFO());
             }
         }
     }

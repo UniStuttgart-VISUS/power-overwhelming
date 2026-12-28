@@ -6,8 +6,428 @@
 
 #include "visus/pwrowg/sensor_selector.h"
 
-#include "visus/pwrowg/sensor_selector_builder.h"
+#include <algorithm>
+#include <cassert>
+#include <functional>
+#include <memory>
+#include <regex>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "visus/pwrowg/sensor_description.h"
 #include "visus/pwrowg/trace.h"
+
+#include "json_serialiser.h"
+
+
+PWROWG_DETAIL_NAMESPACE_BEGIN
+
+/// <summary>
+/// The interface of a node in the selection tree.
+/// </summary>
+struct sensor_selector_node {
+    virtual ~sensor_selector_node(void) noexcept = default;
+    virtual bool operator ()(_In_ const sensor_description& desc) const = 0;
+};
+
+
+/// <summary>
+/// A selection node selects a specific sensor class by its GUID.
+/// </summary>
+struct sensor_selector_class_node final : public sensor_selector_node {
+    guid clsid;
+
+    inline explicit sensor_selector_class_node(_In_ const guid& clsid)
+        : clsid(clsid) {
+    }
+
+    bool operator ()(_In_ const sensor_description& desc) const override;
+};
+
+
+/// <summary>
+/// A selection node that requires all child nodes to accept the sensor.
+/// </summary>
+struct sensor_selector_conjunction_node final : public sensor_selector_node {
+    std::vector<std::unique_ptr<sensor_selector_node>> conditions;
+    bool operator ()(_In_ const sensor_description& desc) const override;
+};
+
+
+/// <summary>
+/// A selection node that requires at least one child node to accept the sensor.
+/// </summary>
+struct sensor_selector_disjunction_node final : public sensor_selector_node {
+    std::vector<std::unique_ptr<sensor_selector_node>> conditions;
+    bool operator ()(_In_ const sensor_description& desc) const override;
+};
+
+
+/// <summary>
+/// A selection node that negates the result of its child node.
+/// </summary>
+struct sensor_selector_negation_node final : public sensor_selector_node {
+    std::unique_ptr<sensor_selector_node> condition;
+
+    inline sensor_selector_negation_node(_Inout_ sensor_selector_node *& c)
+            : condition(c) {
+        c = nullptr;
+    }
+
+    bool operator ()(_In_ const sensor_description& desc) const override;
+};
+
+
+/// <summary>
+/// A selection node that checks a specific sensor property against a regular
+/// expression.
+/// </summary>
+struct sensor_selector_regex_node final : public sensor_selector_node {
+    static constexpr auto flags = std::regex_constants::ECMAScript;
+
+    std::wregex regex;
+    std::function<const wchar_t *(_In_ const sensor_description&)> select;
+
+    template<class TSelect> inline sensor_selector_regex_node(
+        _In_z_ const wchar_t *regex, _In_ TSelect&& select)
+        : regex(regex, flags), select(std::forward<TSelect>(select)) {
+    }
+
+    bool operator ()(_In_ const sensor_description& desc) const override;
+};
+
+
+/// <summary>
+/// A selection node that checks whether the sensor is of a specific type.
+/// </summary>
+struct sensor_selector_type_node final : public sensor_selector_node {
+    PWROWG_NAMESPACE::sensor_type type;
+    inline sensor_selector_type_node(_In_ const sensor_type type) noexcept
+        : type(type) {
+    }
+    bool operator ()(_In_ const sensor_description& desc) const override;
+};
+
+
+/// <summary>
+/// Specialisation for <see cref="sensor_selector_node" />, more specifically
+/// all of its derived types.
+/// </summary>
+template<> struct json_serialiser<sensor_selector_node *, false, false> final {
+    typedef sensor_selector_node *value_type;
+
+    static inline value_type deserialise(_In_ const nlohmann::json& json) {
+        auto it = json.find(u8"class");
+        /*if ((it != json.end()) && it->is_string()) {
+            return new value_type(guid::parse(it->get<std::string>().c_str()));
+        }*/
+        throw "TODO";
+    }
+
+    static inline nlohmann::json serialise(_In_ const value_type value) {
+        {
+            typedef sensor_selector_class_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                return nlohmann::json::object({
+                    { u8"class", v->clsid.to_string<char>() },
+                });
+            }
+        }
+
+        {
+            typedef sensor_selector_conjunction_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                auto conditions = nlohmann::json::array();
+
+                for (auto& c : v->conditions) {
+                    conditions.push_back(serialise(c.get()));
+                }
+
+                return nlohmann::json::object({
+                    { u8"&&", conditions },
+                });
+            }
+        }
+
+        {
+            typedef sensor_selector_disjunction_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                auto conditions = nlohmann::json::array();
+
+                for (auto& c : v->conditions) {
+                    conditions.push_back(serialise(c.get()));
+                }
+
+                return nlohmann::json::object({
+                    { u8"||", conditions },
+                });
+            }
+        }
+
+        {
+            typedef sensor_selector_negation_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                return nlohmann::json::object({
+                    { u8"!", serialise(v->condition.get()) },
+                });
+            }
+        }
+
+        {
+            typedef sensor_selector_regex_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                // TODO: how do we figure out the selector?
+                throw "TODO";
+            }
+        }
+
+        {
+            typedef sensor_selector_type_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                return nlohmann::json::object({
+                    { u8"type", v->type },
+                });
+            }
+        }
+
+        throw std::logic_error("An unknown selector node was encountered. This "
+            "is a bug in the library. Contact the authors to have the node "
+            "type added in the serialiser.");
+    }
+};
+
+PWROWG_DETAIL_NAMESPACE_END
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::conjunction
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::conjunction(
+        _Inout_ sensor_selector&& lhs,
+        _Inout_ sensor_selector&& rhs) {
+    if (lhs._root == nullptr) {
+        throw std::invalid_argument("The left-hand-side selector must not be "
+            "a valid selection. Make sure not to reuse selectors.");
+    }
+    if (rhs._root == nullptr) {
+        throw std::invalid_argument("The right-hand-side selector must not be "
+            "a valid selection. Make sure not to reuse selectors.");
+    }
+
+    auto l = dynamic_cast<detail::sensor_selector_conjunction_node *>(
+        lhs._root);
+    auto r = dynamic_cast<detail::sensor_selector_conjunction_node *>(
+        rhs._root);
+
+    if (l != nullptr) {
+        // If the left-hand side is already a conjunction, we can just add the
+        // right-hand side to it without creating a new node.
+        l->conditions.emplace_back(rhs._root);
+        rhs._root = nullptr;
+        return std::move(lhs);
+
+    } else if (r != nullptr) {
+        // Likewise, if the right-hand side is a conjunction, reuse it.
+        r->conditions.emplace_back(lhs._root);
+        lhs._root = nullptr;
+        return std::move(rhs);
+
+    } else {
+        // Otherwise, construct a conjunction that contains both nodes.
+        auto retval = new detail::sensor_selector_conjunction_node();
+        retval->conditions.emplace_back(lhs._root);
+        lhs._root = nullptr;
+        retval->conditions.emplace_back(rhs._root);
+        rhs._root = nullptr;
+        return retval;
+    }
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::disjunction
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::disjunction(
+        _Inout_ sensor_selector&& lhs,
+        _Inout_ sensor_selector&& rhs) {
+    if (lhs._root == nullptr) {
+        throw std::invalid_argument("The left-hand-side selector must not be "
+            "a valid selection. Make sure not to reuse selectors.");
+    }
+    if (rhs._root == nullptr) {
+        throw std::invalid_argument("The right-hand-side selector must not be "
+            "a valid selection. Make sure not to reuse selectors.");
+    }
+
+    auto l = dynamic_cast<detail::sensor_selector_disjunction_node *>(
+        lhs._root);
+    auto r = dynamic_cast<detail::sensor_selector_disjunction_node *>(
+        rhs._root);
+
+    if (l != nullptr) {
+        // If the left-hand side is already a disjunction, we can just add the
+        // right-hand side to it without creating a new node.
+        l->conditions.emplace_back(rhs._root);
+        rhs._root = nullptr;
+        return std::move(lhs);
+
+    } else if (r != nullptr) {
+        // Likewise, if the right-hand side is a disjunction, reuse it.
+        r->conditions.emplace_back(lhs._root);
+        lhs._root = nullptr;
+        return std::move(rhs);
+
+    } else {
+        // Otherwise, construct a disjunction that contains both nodes.
+        auto retval = new detail::sensor_selector_disjunction_node();
+        retval->conditions.emplace_back(lhs._root);
+        lhs._root = nullptr;
+        retval->conditions.emplace_back(rhs._root);
+        rhs._root = nullptr;
+        return retval;
+    }
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_class
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_class(
+        _In_ const guid& clsid) {
+    return new detail::sensor_selector_class_node(clsid);
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_id
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_id(_In_z_ const wchar_t *id) {
+    if (id == nullptr) {
+        throw std::invalid_argument("A valid sensor ID must be specified.");
+    }
+
+    return new detail::sensor_selector_regex_node(
+        id,
+        [](const sensor_description& desc) { return desc.id(); });
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_label
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_label(
+        _In_z_ const wchar_t *label) {
+    if (label == nullptr) {
+        throw std::invalid_argument("A valid label must be specified.");
+    }
+
+    return new detail::sensor_selector_regex_node(
+        label,
+        [](const sensor_description& desc) { return desc.label(); });
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_name
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_name(
+        _In_z_ const wchar_t *name) {
+    if (name == nullptr) {
+        throw std::invalid_argument("A valid sensor name must be specified.");
+    }
+
+    return new detail::sensor_selector_regex_node(
+        name,
+        [](const sensor_description& desc) { return desc.name(); });
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_path
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_path(
+        _In_z_ const wchar_t *path) {
+    if (path == nullptr) {
+        throw std::invalid_argument("A valid sensor path must be specified.");
+    }
+
+    return new detail::sensor_selector_regex_node(
+        path,
+        [](const sensor_description& desc) { return desc.path(); });
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_type
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_type(
+        _In_ const sensor_type type) {
+    return new detail::sensor_selector_type_node(type);
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_vendor
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_vendor(
+        _In_z_ const wchar_t *vendor) {
+    if (vendor == nullptr) {
+        throw std::invalid_argument("A valid vendor must be specified.");
+    }
+
+    return new detail::sensor_selector_regex_node(
+        vendor,
+        [](const sensor_description& desc) { return desc.vendor(); });
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::negation
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::negation(
+        _Inout_ sensor_selector&& selector) {
+    assert(selector._root != nullptr);
+    return new detail::sensor_selector_negation_node(selector._root);
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::save
+ */
+void PWROWG_NAMESPACE::sensor_selector::save(_In_z_ const wchar_t *path) const {
+    auto json = (this->_root != nullptr)
+        ? detail::json_serialise(this->_root)
+        : nlohmann::json(nullptr);
+    detail::save_json(json, path);
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::save
+ */
+void PWROWG_NAMESPACE::sensor_selector::save(_In_z_ const char *path) const {
+    auto json = (this->_root != nullptr)
+        ? detail::json_serialise(this->_root)
+        : nlohmann::json(nullptr);
+    detail::save_json(json, path);
+}
 
 
 /*
@@ -38,4 +458,72 @@ bool PWROWG_NAMESPACE::sensor_selector::operator ()(
     }
 
     return this->_root->operator ()(desc);
+}
+
+
+/*
+ * PWROWG_DETAIL_NAMESPACE::sensor_selector_class_node::operator ()
+ */
+bool PWROWG_DETAIL_NAMESPACE::sensor_selector_class_node::operator ()(
+        _In_ const sensor_description& desc) const {
+    return (desc.sensor_class() == this->clsid);
+}
+
+
+/*
+ * PWROWG_DETAIL_NAMESPACE::sensor_selector_conjunction_node::operator ()
+ */
+bool PWROWG_DETAIL_NAMESPACE::sensor_selector_conjunction_node::operator ()(
+        _In_ const sensor_description& desc) const {
+    return std::all_of(
+        this->conditions.cbegin(),
+        this->conditions.cend(),
+        [&desc](const std::unique_ptr<sensor_selector_node>& c) {
+            assert(c != nullptr);
+            return c->operator ()(desc);
+        });
+}
+
+
+/*
+ * PWROWG_DETAIL_NAMESPACE::sensor_selector_disjunction_node::operator ()
+ */
+bool PWROWG_DETAIL_NAMESPACE::sensor_selector_disjunction_node::operator ()(
+        _In_ const sensor_description& desc) const {
+    return std::any_of(
+        this->conditions.cbegin(),
+        this->conditions.cend(),
+        [&desc](const std::unique_ptr<sensor_selector_node>& c) {
+            assert(c != nullptr);
+            return c->operator ()(desc);
+        });
+}
+
+
+/*
+ * PWROWG_DETAIL_NAMESPACE::sensor_selector_negation_node::operator ()
+ */
+bool PWROWG_DETAIL_NAMESPACE::sensor_selector_negation_node::operator ()(
+        _In_ const sensor_description& desc) const {
+    assert(this->condition != nullptr);
+    return !this->condition->operator ()(desc);
+}
+
+
+/*
+ * PWROWG_DETAIL_NAMESPACE::sensor_selector_type_node::operator ()
+ */
+bool PWROWG_DETAIL_NAMESPACE::sensor_selector_type_node::operator ()(
+        _In_ const sensor_description& desc) const {
+    return desc.is_sensor_type(this->type);
+}
+
+
+/*
+ * PWROWG_DETAIL_NAMESPACE::sensor_selector_regex_node::operator ()
+ */
+bool PWROWG_DETAIL_NAMESPACE::sensor_selector_regex_node::operator ()(
+        _In_ const sensor_description& desc) const {
+    assert(this->select != nullptr);
+    return std::regex_match(this->select(desc), this->regex);
 }

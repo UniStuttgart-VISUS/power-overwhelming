@@ -1,0 +1,109 @@
+// <copyright file="sensor_selector_test.cpp" company="Visualisierungsinstitut der Universität Stuttgart">
+// Copyright © 2026 Visualisierungsinstitut der Universität Stuttgart.
+// Licensed under the MIT licence. See LICENCE file for details.
+// </copyright>
+// <author>Christoph Müller</author>
+
+#include "pch.h"
+
+#include <visus/pwrowg/sensor_selector.h>
+#include <visus/pwrowg/nvml_configuration.h>
+
+#include <sensor_description_builder.h>
+
+
+PWROWG_TEST_NAMESPACE_BEGIN
+
+TEST_CLASS(sensor_selector_test) {
+
+public:
+
+    TEST_METHOD(test_conjunction) {
+        const auto selection = sensor_selector::conjunction(
+            sensor_selector::from_class(nvml_configuration::id),
+            sensor_selector::from_type(sensor_type::power));
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::power).build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching conjunction", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::voltage).build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching type", LINE_INFO());
+        }
+
+        selection.save(L"sensor_selector_test.test_conjunction.json");
+    }
+
+    TEST_METHOD(test_class) {
+        const auto selection = sensor_selector::from_class(nvml_configuration::id);
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching class", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(guid()).build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching class", LINE_INFO());
+        }
+
+        selection.save(L"sensor_selector_test.test_class.json");
+    }
+
+    TEST_METHOD(test_id) {
+        const auto selection = sensor_selector::from_id(L"testid");
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_id(L"testid").build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching ID", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_id(L"thetestid").build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching ID", LINE_INFO());
+        }
+
+        selection.save("sensor_selector_test.test_id.json");
+    }
+
+    TEST_METHOD(test_label) {
+        const auto selection = sensor_selector::from_label(L".*label");
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_label(L"This is a label").build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching label", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_label(L"This is wrong").build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching label", LINE_INFO());
+        }
+
+        selection.save(L"sensor_selector_test.test_label.json");
+    }
+
+    TEST_METHOD(test_type) {
+        const auto selection = sensor_selector::from_type(sensor_type::current);
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_type(sensor_type::current).build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching type", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_type(sensor_type::current | sensor_type::software).build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching type", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_type(sensor_type::software).build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching type", LINE_INFO());
+        }
+
+        selection.save(L"sensor_selector_test.test_type.json");
+    }
+};
+
+PWROWG_TEST_NAMESPACE_END
