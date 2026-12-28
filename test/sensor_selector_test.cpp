@@ -33,7 +33,19 @@ public:
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching type", LINE_INFO());
         }
 
-        selection.save(L"sensor_selector_test.test_conjunction.json");
+        constexpr auto path = L"sensor_selector_test.test_conjunction.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::power).build();
+            Assert::IsTrue(roundtrip(desc), L"Loaded selector accepts matching conjunction", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::voltage).build();
+            Assert::IsFalse(roundtrip(desc), L"Loaded selector rejects non-matching type", LINE_INFO());
+        }
     }
 
     TEST_METHOD(test_class) {
@@ -49,7 +61,19 @@ public:
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching class", LINE_INFO());
         }
 
-        selection.save(L"sensor_selector_test.test_class.json");
+        constexpr auto path = L"sensor_selector_test.test_class.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching class", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create().with_class(guid()).build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching class", LINE_INFO());
+        }
     }
 
     TEST_METHOD(test_id) {

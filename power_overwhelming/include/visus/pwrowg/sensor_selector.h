@@ -74,6 +74,20 @@ public:
     static sensor_selector from_id(_In_z_ const wchar_t *id);
 
     /// <summary>
+    /// Loads a selector from a JSON file.
+    /// </summary>
+    /// <param name="path">The path to the JSON file.</param>
+    /// <returns>A new selector representing the selection.</returns>
+    static sensor_selector from_json(_In_z_ const wchar_t *path);
+
+    /// <summary>
+    /// Loads a selector from a JSON file.
+    /// </summary>
+    /// <param name="path">The path to the JSON file.</param>
+    /// <returns>A new selector representing the selection.</returns>
+    static sensor_selector from_json(_In_z_ const char *path);
+
+    /// <summary>
     /// Selects all sensors with a matching <paramref name="label" />.
     /// </summary>
     /// <param name="label">A regular expression for the user-defined sensor

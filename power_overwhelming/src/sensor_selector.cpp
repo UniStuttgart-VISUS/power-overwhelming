@@ -112,20 +112,78 @@ struct sensor_selector_type_node final : public sensor_selector_node {
 
 /// <summary>
 /// Specialisation for <see cref="sensor_selector_node" />, more specifically
-/// all of its derived types.
+/// all of its derived types. Note that the caller takes ownership of the
+/// deserialised node, wherefore this deserialiser must only be used within
+/// this translation unit to serialise and deserialise selectors.
 /// </summary>
 template<> struct json_serialiser<sensor_selector_node *, false, false> final {
     typedef sensor_selector_node *value_type;
 
     static inline value_type deserialise(_In_ const nlohmann::json& json) {
-        auto it = json.find(u8"class");
-        /*if ((it != json.end()) && it->is_string()) {
-            return new value_type(guid::parse(it->get<std::string>().c_str()));
-        }*/
-        throw "TODO";
+        {
+            typedef sensor_selector_class_node node_type;
+            auto it = json.find(u8"class");
+            if ((it != json.end()) && it->is_string()) {
+                auto clsid = guid::parse(it->get<std::string>().c_str());
+                return new node_type(clsid);
+            }
+        }
+        
+        {
+            typedef sensor_selector_conjunction_node node_type;
+            auto it = json.find(u8"&&");
+            if ((it != json.end()) && it->is_array()) {
+                auto retval = std::make_unique<node_type>();
+                for (auto& c : *it) {
+                    retval->conditions.emplace_back(deserialise(c));
+                }
+                return retval.release();
+            }
+        }
+
+        {
+            typedef sensor_selector_disjunction_node node_type;
+            auto it = json.find(u8"||");
+            if ((it != json.end()) && it->is_array()) {
+                auto retval = std::make_unique<node_type>();
+                for (auto& c : *it) {
+                    retval->conditions.emplace_back(deserialise(c));
+                }
+                return retval.release();
+            }
+        }
+
+        {
+            typedef sensor_selector_negation_node node_type;
+            auto it = json.find(u8"!");
+            if ((it != json.end()) && it->is_object()) {
+                auto condition = deserialise(*it);
+                return new node_type(condition);
+            }
+        }
+
+        {
+            typedef sensor_selector_regex_node node_type;
+            // TODO
+        }
+
+        {
+            typedef sensor_selector_type_node node_type;
+            auto it = json.find(u8"type");
+            if ((it != json.end()) && it->is_number()) {
+                auto type = json_deserialise<sensor_type>(*it);
+                return new node_type(type);
+            }
+        }
+
+        throw std::logic_error("An unknown selector node was encountered. This "
+            "is a bug in the library. Contact the authors to have the node "
+            "type added in the deserialiser.");
     }
 
     static inline nlohmann::json serialise(_In_ const value_type value) {
+        assert(value != nullptr);
+
         {
             typedef sensor_selector_class_node node_type;
             auto v = dynamic_cast<const node_type *>(value);
@@ -320,6 +378,26 @@ PWROWG_NAMESPACE::sensor_selector::from_id(_In_z_ const wchar_t *id) {
     return new detail::sensor_selector_regex_node(
         id,
         [](const sensor_description& desc) { return desc.id(); });
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_json
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_json(_In_z_ const wchar_t *path) {
+    const auto json = detail::load_json(path);
+    return detail::json_deserialise<detail::sensor_selector_node *>(json);
+}
+
+
+/*
+ * PWROWG_NAMESPACE::sensor_selector::from_json
+ */
+PWROWG_NAMESPACE::sensor_selector
+PWROWG_NAMESPACE::sensor_selector::from_json(_In_z_ const char *path) {
+    const auto json = detail::load_json(path);
+    return detail::json_deserialise<detail::sensor_selector_node *>(json);
 }
 
 
