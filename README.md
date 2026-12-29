@@ -102,16 +102,18 @@ auto sensors = sensor_array::for_matches(std::move(config), sensor_selector::fro
 The JSON file allows for specifying complex expression trees like the following, which accepts all software sensors from AMD and Intel, but not for CPUs:
 ```json
 {
-  "&&": [
-    { "type": 268435456 },
-    {
-      "||": [
-        { "vendor": "AMD" },
-        { "vendor": "Intel" }
-      ]
-    },
-    { "!": { "type": 4 } }
-  ]
+    "&&": [
+        { "type": 268435456 },
+        {
+            "||": [
+                { "vendor": "AMD" },
+                { "vendor": "Intel" }
+            ]
+        },
+        { "!":
+            { "type": 4 }
+        }
+    ]
 }
 ```
 
