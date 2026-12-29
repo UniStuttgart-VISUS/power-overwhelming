@@ -18,8 +18,6 @@ SDKs included in the repository are the [AMD Display Library (ADL)](https://gith
 ### Support for Rohde & Schwarz instruments
 The library supports reading Rohde & Schwarz oscilloscopes of the RTB 2000 family and HMC8015 power analysers. In order for this to work, VISA must be installed on the development machine. You can download the drivers from https://www.rohde-schwarz.com/de/driver-pages/fernsteuerung/3-visa-and-tools_231388.html. The VISA installation is automatically detected by CMAKE. If VISA was found, `POWER_OVERWHELMING_WITH_VISA` will be defined. Otherwise, VISA will not be supported and using it will fail at runtime.
 
-Only the power analyser is currently ready to use, **support for oscilloscopes as automated sensors is a work in progress,** but they can be controlled programmatically to perform automated measurements.
-
 ### Support for NVAPI
 The NDA variant of [NVAPI](https://developer.nvidia.com/nvapi/get-started) provides asynchronous access to power data for NVIDIA GPUs. The results are largely similar to what NVML provides, but the information is pushed from the driver to the application rather than pulled and it includes a driver-generated timestamp. If you have an NDA with NVIDIA and access to NVAPI, this is the preferred way of accessing NVIDIA's software sensors.
 
@@ -87,6 +85,33 @@ using namespace visus::pwrowg;
 {
     sensor_array_configuration config;
     auto sensors = sensor_array::for_matches(std::move(config), is_any_of<is_current_sensor, is_voltage_sensor>);
+}
+```
+
+Starting with version 2.4 of the library, you can also filter sensors based on an expression tree saved in a JSON file like this:
+```c++
+using namespace visus::pwrowg;
+
+sensor_array_configuration config;
+
+// Configure behaviour of sensors here as necessary.
+
+auto sensors = sensor_array::for_matches(std::move(config), sensor_selector::from_json(L"sensors.json"));
+```
+
+The JSON file allows for specifying complex expression trees like the following, which accepts all software sensors from AMD and Intel, but not for CPUs:
+```json
+{
+  "&&": [
+    { "type": 268435456 },
+    {
+      "||": [
+        { "vendor": "AMD" },
+        { "vendor": "Intel" }
+      ]
+    },
+    { "!": { "type": 4 } }
+  ]
 }
 ```
 
