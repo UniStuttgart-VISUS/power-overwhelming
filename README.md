@@ -18,8 +18,6 @@ SDKs included in the repository are the [AMD Display Library (ADL)](https://gith
 ### Support for Rohde & Schwarz instruments
 The library supports reading Rohde & Schwarz oscilloscopes of the RTB 2000 family and HMC8015 power analysers. In order for this to work, VISA must be installed on the development machine. You can download the drivers from https://www.rohde-schwarz.com/de/driver-pages/fernsteuerung/3-visa-and-tools_231388.html. The VISA installation is automatically detected by CMAKE. If VISA was found, `POWER_OVERWHELMING_WITH_VISA` will be defined. Otherwise, VISA will not be supported and using it will fail at runtime.
 
-Only the power analyser is currently ready to use, **support for oscilloscopes as automated sensors is a work in progress,** but they can be controlled programmatically to perform automated measurements.
-
 ### Support for NVAPI
 The NDA variant of [NVAPI](https://developer.nvidia.com/nvapi/get-started) provides asynchronous access to power data for NVIDIA GPUs. The results are largely similar to what NVML provides, but the information is pushed from the driver to the application rather than pulled and it includes a driver-generated timestamp. If you have an NDA with NVIDIA and access to NVAPI, this is the preferred way of accessing NVIDIA's software sensors.
 
@@ -87,6 +85,33 @@ using namespace visus::pwrowg;
 {
     sensor_array_configuration config;
     auto sensors = sensor_array::for_matches(std::move(config), is_any_of<is_current_sensor, is_voltage_sensor>);
+}
+```
+
+Starting with version 2.4 of the library, you can also filter sensors based on an expression tree saved in a JSON file like this:
+```c++
+using namespace visus::pwrowg;
+
+sensor_array_configuration config;
+
+// Configure behaviour of sensors here as necessary.
+
+auto sensors = sensor_array::for_matches(std::move(config), sensor_selector::from_json(L"sensors.json"));
+```
+
+The JSON file allows for specifying complex expression trees like the following, which accepts all software sensors from AMD and Intel, but not for CPUs:
+```json
+{
+    "&&": [
+        { "type": 268435456 },
+        {
+            "||": [
+                { "vendor": "AMD" },
+                { "vendor": "Intel" }
+            ]
+        },
+        { "!": { "type": 4 } }
+    ]
 }
 ```
 
@@ -341,16 +366,7 @@ trigger.acquire(
 ```
 
 ## Extending the library
-The main motivation for modifying the library is to add additional sensors. The new design of the API directly changes how sensors are implemented and, most importantly, drastically reduces the amount of code typically required to implement a sensor.
-
-### What's new?
-The main changes when implementing a sensor are
-* Sensors are now fully opaque to the user of the library. There is no need for using the [PIMPL pattern](https://learn.microsoft.com/en-us/cpp/cpp/pimpl-for-compile-time-encapsulation-modern-cpp) anymore. You can use all template classes you desire when implementing your sensor.
-* A sensor is no longer a source of a single type of data, but can produce multiple data streams. For instance, the ADL sensor for AMD GPUs wraps a single GPU and produces all the data we can get from it. This way, handles and other resources required to produce different data from the same origin can be easily shared.
-* Each sensor has a configuration class which allows for specifying implementation-specific data. Typically, these configuration objects do not configure a specific sensor instance, but the whole sensor class. For instance, users can configure the hosts where to look for Tinkerforge bricklets, but they cannot configure individual bricklets in different ways. However, you are in principle free to provide means to address individual sensors in your configuration object.
-* Each sensor produces one or more data streams (data of the same type from the same source) which are described via a [sensor_description](power_overwhelming/include/visus/pwrowg/sensor_description.h). The sensor description allows for uniquely identifying a sensor and provides information about the data the sensor produces. One sensor class might have multiple sensor descriptions. For instance, a single ADL sensor provides different power and temperature readings for the GPU it is responsible for. Sensor descriptions are mandatory and can be used by the library to reflect on all available sensors. There is no longer a need to provide special metadata objects, but it is sufficient to fill in all the required descriptions.
-* A sensor can either produce samples synchronously (by polling) or asynchronously (pushing). The framework will detect the type of sensor via the signature of its `sample` method and automatically poll synchronous sensors. There is no longer a need for sensors to implement synchronous and asynchronous sampling methods.
-* A sensor class must be able to enumerate [sensor_descriptions](power_overwhelming/include/visus/pwrowg/sensor_description.h) for all of the data it produces and create actual sensor instances from a list of such descriptions.
+The main motivation for modifying the library is to add additional sensors. The following sections describe how to add a new sensor.
 
 ### Your sensor class
 The framework interacts with your sensor class based on conventions (described below) rather than requiring the implementation of abstract classes. This gives implementors the maximum amount of freedom when designing their classes. The framework does not even require sensors to be copyable, so you can delete the copy constructor and assignment operator. This is actually the recommended way for dealing with a sensor object that manages unique resources like a device or file handle.

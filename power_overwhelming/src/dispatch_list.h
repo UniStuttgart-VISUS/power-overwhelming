@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <utility>
 
 #include "visus/pwrowg/api.h"
 
@@ -60,6 +61,37 @@ struct dispatch_list_at<0, dispatch_list<TType, Head, Tail...>> final {
 /// <typeparam name="TList">The list to select from.</typeparam>
 template<std::size_t Idx, class TList>
 constexpr auto dispatch_list_at_v = dispatch_list_at<Idx, TList>::value;
+
+
+/// <summary>
+/// Helper for casting elements of an integer sequence to enumeration
+/// values in a <see cref="dispatch_list" />.
+/// </summary>
+/// <typeparam name="TType">The (enumeration) type.</typeparam>
+/// <typeparam name="TSeq">The integer sequence providing the values.
+/// </typeparam>
+template<class TType, class TSeq> struct cast_dispatch_sequence;
+
+/// <summary>
+/// Specialisation unpacking an actual integer sequence.
+/// </summary>
+template<class TType, typename std::underlying_type<TType>::type... Values>
+struct cast_dispatch_sequence<TType, std::integer_sequence<
+        typename std::underlying_type<TType>::type, Values...>> final {
+    typedef dispatch_list<TType, static_cast<TType>(Values)...> type;
+};
+
+
+/// <summary>
+/// Creates a contiguous dispatch list from zero to
+/// <typeparamref name="Max" />.
+/// </summary>
+/// <typeparam name="TType">The enumeration type.</typeparam>
+/// <typeparam name="Max">The maximum enumeration value.</typeparam>
+template<class TType, TType Max>
+using make_dispatch_list = typename cast_dispatch_sequence<TType,
+    std::make_integer_sequence<typename std::underlying_type_t<TType>,
+    static_cast<typename std::underlying_type_t<TType>>(Max)>>::type;
 
 PWROWG_DETAIL_NAMESPACE_END
 

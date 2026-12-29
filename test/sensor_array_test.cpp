@@ -123,6 +123,44 @@ public:
         Assert::IsNotNull(sensors.controller<marker_configuration>(), L"Have marker controller", LINE_INFO());
         Assert::IsTrue(sensors.controller<emi_configuration>() == nullptr, L"Do not have EMI controller", LINE_INFO());
     }
+
+    TEST_METHOD(test_for_selection) {
+        {
+            sensor_array_configuration config;
+
+            auto selection = sensor_selector::from_type(sensor_type::current);
+
+            auto sensors = sensor_array::for_selection(std::move(config), selection);
+            for (std::size_t i = 0; i < sensors.size(); ++i) {
+                Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::current), L"Is correct type", LINE_INFO());
+            }
+        }
+
+        {
+            sensor_array_configuration config;
+
+            auto selection = sensor_selector::conjunction(
+                sensor_selector::from_type(sensor_type::power),
+                sensor_selector::from_type(sensor_type::software));
+
+            auto sensors = sensor_array::for_selection(std::move(config), selection);
+            for (std::size_t i = 0; i < sensors.size(); ++i) {
+                Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::power), L"Is power sensor", LINE_INFO());
+                Assert::IsTrue(sensors[i].is_sensor_type(sensor_type::software), L"Is software sensor", LINE_INFO());
+            }
+        }
+
+        {
+            sensor_array_configuration config;
+
+            auto selection = sensor_selector::negation(sensor_selector::from_type(sensor_type::current));
+
+            auto sensors = sensor_array::for_selection(std::move(config), selection);
+            for (std::size_t i = 0; i < sensors.size(); ++i) {
+                Assert::IsFalse(sensors[i].is_sensor_type(sensor_type::current), L"Is correct type", LINE_INFO());
+            }
+        }
+    }
 };
 
 PWROWG_TEST_NAMESPACE_END

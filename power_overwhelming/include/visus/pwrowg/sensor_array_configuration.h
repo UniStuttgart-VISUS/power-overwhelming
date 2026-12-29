@@ -1,5 +1,5 @@
 ﻿// <copyright file="sensor_array_configuration.h" company="Visualisierungsinstitut der Universität Stuttgart">
-// Copyright © 2025 Visualisierungsinstitut der Universität Stuttgart.
+// Copyright © 2025 - 2026 Visualisierungsinstitut der Universität Stuttgart.
 // Licensed under the MIT licence. See LICENCE file for details.
 // </copyright>
 // <author>Christoph Müller</author>
@@ -16,7 +16,7 @@
 #include "visus/pwrowg/sensor_array_callback.h"
 
 
-/* Forward declarations*/
+// Forward declarations.
 PWROWG_DETAIL_NAMESPACE_BEGIN
 template<class...> class basic_sensor_registry;
 struct sensor_array_configuration_impl;
