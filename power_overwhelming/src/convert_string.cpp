@@ -33,7 +33,7 @@ std::size_t PWROWG_DETAIL_NAMESPACE::convert_string(
 
     auto error = ::wcsrtombs_s(&retval,
         output, (output == nullptr) ? 0 : cnt_output,
-        &input, cnt_input,
+        &input, _TRUNCATE,
         &state);
 
     if (error != 0) {
@@ -71,7 +71,7 @@ std::size_t PWROWG_DETAIL_NAMESPACE::convert_string(
 
     auto error = ::mbsrtowcs_s(&retval,
         output, (output == nullptr) ? 0 : cnt_output,
-        &input, cnt_input,
+        &input, _TRUNCATE,
         &state);
 
     if (error != 0) {

@@ -62,7 +62,7 @@ public:
                 .with_type(sensor_type::power)
                 .with_vendor(L"VISUS")
                 .build();
-            Assert::IsTrue(roundtrip(desc), L"Loaded selector accepts matching conjunction", LINE_INFO());
+            Assert::IsTrue(selection(desc), L"Roundtrip accepts matching disjunction", LINE_INFO());
         }
 
         {
@@ -71,7 +71,7 @@ public:
                 .with_type(sensor_type::voltage)
                 .with_vendor(L"VISUS")
                 .build();
-            Assert::IsFalse(roundtrip(desc), L"Loaded selector rejects non-matching type", LINE_INFO());
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching type", LINE_INFO());
         }
 
         {
@@ -80,7 +80,7 @@ public:
                 .with_type(sensor_type::power)
                 .with_vendor(L"NVIDIA")
                 .build();
-            Assert::IsFalse(roundtrip(desc), L"Selector rejects non-matching vendor", LINE_INFO());
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching vendor", LINE_INFO());
         }
     }
 
@@ -117,6 +117,72 @@ public:
                 .with_class(guid())
                 .build();
             Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching class", LINE_INFO());
+        }
+    }
+
+    TEST_METHOD(test_disjunction) {
+        const auto selection = sensor_selector::disjunction(
+            sensor_selector::disjunction(
+                sensor_selector::from_class(marker_configuration::id),
+                sensor_selector::from_type(sensor_type::power)),
+            sensor_selector::from_vendor(L"VISUS"));
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::power)
+                .with_vendor(L"VISUS")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching disjunction", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(guid())
+                .with_type(sensor_type::voltage)
+                .with_vendor(L"VISUS")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching disjunction", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::voltage)
+                .with_vendor(L"NVIDIA")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching disjunction", LINE_INFO());
+        }
+
+        constexpr auto path = L"sensor_selector_test.test_disjunction.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::power)
+                .with_vendor(L"VISUS")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching disjunction", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(guid())
+                .with_type(sensor_type::voltage)
+                .with_vendor(L"VISUS")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching disjunction", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::voltage)
+                .with_vendor(L"NVIDIA")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching disjunction", LINE_INFO());
         }
     }
 
@@ -192,6 +258,54 @@ public:
         }
     }
 
+    TEST_METHOD(test_name) {
+        const auto selection = sensor_selector::from_name(L"Dübel");
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Dübel")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Brechstange")
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects empty name", LINE_INFO());
+        }
+
+        constexpr auto path = L"sensor_selector_test.test_name.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Dübel")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Brechstange")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects empty name", LINE_INFO());
+        }
+    }
+
     TEST_METHOD(test_type) {
         const auto selection = sensor_selector::from_type(sensor_type::current);
 
@@ -239,6 +353,56 @@ public:
                 .with_type(sensor_type::software)
                 .build();
             Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching type", LINE_INFO());
+        }
+    }
+
+    TEST_METHOD(test_vendor) {
+        const auto selection = sensor_selector::from_vendor(L"VIS.*");
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"VISUS")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching vendor", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"VIS")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching vendor", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_label(L"NVIDIA")
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching vendor", LINE_INFO());
+        }
+
+        constexpr auto path = L"sensor_selector_test.test_vendor.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"VISUS")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching vendor", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"VIS")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching vendor", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_label(L"NVIDIA")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching vendor", LINE_INFO());
         }
     }
 };

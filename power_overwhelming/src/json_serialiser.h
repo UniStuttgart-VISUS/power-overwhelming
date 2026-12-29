@@ -15,8 +15,10 @@
 #include <nlohmann/json.hpp>
 
 #include "visus/pwrowg/api.h"
+#include "visus/pwrowg/clocale_scope.h"
 #include "visus/pwrowg/convert_string.h"
 #include "visus/pwrowg/sensor_description.h"
+
 
 
 PWROWG_DETAIL_NAMESPACE_BEGIN
@@ -115,18 +117,20 @@ template<bool IsArithmetic, bool IsEnum>
 struct json_serialiser<std::wstring, IsArithmetic, IsEnum> final {
     static inline std::wstring deserialise(
             _In_ const nlohmann::json& json) {
-        auto retval = json.get<std::string>();
-        return PWROWG_NAMESPACE::convert_string<wchar_t>(retval);
+        const auto value = json.get<std::string>();
+        clocale_scope locale(LC_CTYPE, ".UTF-8");
+        return PWROWG_NAMESPACE::convert_string<wchar_t>(value);
     }
 
     static inline const std::string serialise(
             _In_ const std::wstring& value) {
+        clocale_scope locale(LC_CTYPE, ".UTF-8");;
         return PWROWG_NAMESPACE::convert_string<char>(value);
     }
 };
 
 /// <summary>
-/// Specialisation for TChar-style strings.
+/// Specialisation for C-style strings.
 /// </summary>
 template<> struct json_serialiser<const char *, false, false> final {
     typedef std::string value_type;
@@ -141,22 +145,24 @@ template<> struct json_serialiser<const char *, false, false> final {
 };
 
 /// <summary>
-/// Specialisation for TChar-style strings.
+/// Specialisation for C-style strings.
 /// </summary>
 template<> struct json_serialiser<const wchar_t *, false, false> final {
     static inline std::wstring deserialise(
             _In_ const nlohmann::json& json) {
-        auto retval = json.get<std::string>();
-        return PWROWG_NAMESPACE::convert_string<wchar_t>(retval);
+        const auto value = json.get<std::string>();
+        clocale_scope locale(LC_CTYPE, ".UTF-8");
+        return PWROWG_NAMESPACE::convert_string<wchar_t>(value);
     }
 
     static inline std::string serialise(_In_z_ const wchar_t *value) {
+        clocale_scope locale(LC_CTYPE, ".UTF-8");
         return PWROWG_NAMESPACE::convert_string<char>(value);
     }
 };
 
 /// <summary>
-/// Specialisation for statically sized TChar-style strings of length
+/// Specialisation for statically sized C-style strings of length
 /// <typeparamref name="Length" />.
 /// </summary>
 template<std::size_t Length>
