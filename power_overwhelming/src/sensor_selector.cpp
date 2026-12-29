@@ -16,9 +16,12 @@
 #include <vector>
 
 #include "visus/pwrowg/sensor_description.h"
+#include "visus/pwrowg/convert_string.h"
 #include "visus/pwrowg/trace.h"
 
+#include "dispatch_list.h"
 #include "json_serialiser.h"
+#include "sensor_property_accessor.h"
 
 
 PWROWG_DETAIL_NAMESPACE_BEGIN
@@ -37,11 +40,8 @@ struct sensor_selector_node {
 /// </summary>
 struct sensor_selector_class_node final : public sensor_selector_node {
     guid clsid;
-
     inline explicit sensor_selector_class_node(_In_ const guid& clsid)
-        : clsid(clsid) {
-    }
-
+        : clsid(clsid) { }
     bool operator ()(_In_ const sensor_description& desc) const override;
 };
 
@@ -84,18 +84,30 @@ struct sensor_selector_negation_node final : public sensor_selector_node {
 /// expression.
 /// </summary>
 struct sensor_selector_regex_node final : public sensor_selector_node {
-    static constexpr auto flags = std::regex_constants::ECMAScript;
-
-    std::wregex regex;
-    std::function<const wchar_t *(_In_ const sensor_description&)> select;
-
-    template<class TSelect> inline sensor_selector_regex_node(
-        _In_z_ const wchar_t *regex, _In_ TSelect&& select)
-        : regex(regex, flags), select(std::forward<TSelect>(select)) {
-    }
-
+    std::wstring pattern;
+    const wchar_t *(*selector)(const sensor_description&);
+    inline sensor_selector_regex_node(_In_z_ const wchar_t *regex,
+            _In_ const decltype(sensor_selector_regex_node::selector)& selector)
+        : pattern(regex), selector(selector) { }
     bool operator ()(_In_ const sensor_description& desc) const override;
 };
+
+
+/// <summary>
+/// Creates a regex selection node for the given string property.
+/// </summary>
+template<sensor_property Property>
+inline sensor_selector_regex_node *make_sensor_selector_regex_node(
+        _In_z_ const wchar_t *regex) {
+    typedef sensor_property_accessor<Property> accessor_type;
+
+    if (regex == nullptr) {
+        throw std::invalid_argument("A valid regular expression must be "
+            "specified.");
+    }
+
+    return new sensor_selector_regex_node(regex, &accessor_type::get);
+}
 
 
 /// <summary>
@@ -104,8 +116,7 @@ struct sensor_selector_regex_node final : public sensor_selector_node {
 struct sensor_selector_type_node final : public sensor_selector_node {
     PWROWG_NAMESPACE::sensor_type type;
     inline sensor_selector_type_node(_In_ const sensor_type type) noexcept
-        : type(type) {
-    }
+        : type(type) { }
     bool operator ()(_In_ const sensor_description& desc) const override;
 };
 
@@ -117,12 +128,44 @@ struct sensor_selector_type_node final : public sensor_selector_node {
 /// this translation unit to serialise and deserialise selectors.
 /// </summary>
 template<> struct json_serialiser<sensor_selector_node *, false, false> final {
+    template<sensor_property... Properties>
+    using property_list = dispatch_list<sensor_property, Properties...>;
+    typedef property_list<
+        sensor_property::id,
+        sensor_property::label,
+        sensor_property::name,
+        sensor_property::path> string_properties;
     typedef sensor_selector_node *value_type;
+
+    template<sensor_property P, sensor_property... Ps>
+    static inline sensor_selector_regex_node *deserialise_string(
+            _In_ const nlohmann::json& json,
+            _In_ const property_list<P, Ps...>) {
+        typedef sensor_property_accessor<P> accessor_type;
+
+        auto it = json.find(accessor_type::name);
+        if ((it != json.end()) && it->is_string()) {
+            auto regex = json_deserialise<std::wstring>(*it);
+            return new sensor_selector_regex_node(
+                regex.c_str(),
+                &accessor_type::get);
+        }
+
+        return deserialise_string(json, property_list<Ps...>());
+    }
+
+    static inline constexpr sensor_selector_regex_node *deserialise_string(
+            _In_ const nlohmann::json& json,
+            _In_ const property_list<>) noexcept {
+        return nullptr;
+    }
 
     static inline value_type deserialise(_In_ const nlohmann::json& json) {
         {
+            typedef sensor_property_accessor<sensor_property::sensor_class>
+                accessor_type;
             typedef sensor_selector_class_node node_type;
-            auto it = json.find(u8"class");
+            auto it = json.find(accessor_type::name);
             if ((it != json.end()) && it->is_string()) {
                 auto clsid = guid::parse(it->get<std::string>().c_str());
                 return new node_type(clsid);
@@ -163,16 +206,21 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
         }
 
         {
-            typedef sensor_selector_regex_node node_type;
-            // TODO
-        }
-
-        {
+            typedef sensor_property_accessor<sensor_property::sensor_type>
+                accessor_type;
             typedef sensor_selector_type_node node_type;
-            auto it = json.find(u8"type");
+            auto it = json.find(accessor_type::name);
             if ((it != json.end()) && it->is_number()) {
                 auto type = json_deserialise<sensor_type>(*it);
                 return new node_type(type);
+            }
+        }
+
+        {
+            // String properties are handled by dispatching via their type.
+            auto retval = deserialise_string(json, string_properties());
+            if (retval != nullptr) {
+                return retval;
             }
         }
 
@@ -181,15 +229,38 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
             "type added in the deserialiser.");
     }
 
+    template<sensor_property P, sensor_property... Ps>
+    static inline nlohmann::json serialise_string(
+            _In_ const sensor_selector_regex_node& node,
+            _In_ const property_list<P, Ps...>) {
+        typedef sensor_property_accessor<P> accessor_type;
+
+        if (node.selector == &accessor_type::get) {
+            return nlohmann::json::object({
+                { accessor_type::name, node.pattern },
+            });
+        }
+
+        return serialise_string(node, property_list<Ps...>());
+    }
+
+    static inline nlohmann::json serialise_string(
+            _In_ const sensor_selector_regex_node& node,
+            _In_ const property_list<>) noexcept {
+        return nlohmann::json();
+    }
+
     static inline nlohmann::json serialise(_In_ const value_type value) {
         assert(value != nullptr);
 
         {
+            typedef sensor_property_accessor<sensor_property::sensor_class>
+                accessor_type;
             typedef sensor_selector_class_node node_type;
             auto v = dynamic_cast<const node_type *>(value);
             if (v != nullptr) {
                 return nlohmann::json::object({
-                    { u8"class", v->clsid.to_string<char>() },
+                    { accessor_type::name, v->clsid.to_string<char>() },
                 });
             }
         }
@@ -237,21 +308,25 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
         }
 
         {
-            typedef sensor_selector_regex_node node_type;
-            auto v = dynamic_cast<const node_type *>(value);
-            if (v != nullptr) {
-                // TODO: how do we figure out the selector?
-                throw "TODO";
-            }
-        }
-
-        {
+            typedef sensor_property_accessor<sensor_property::sensor_type>
+                accessor_type;
             typedef sensor_selector_type_node node_type;
             auto v = dynamic_cast<const node_type *>(value);
             if (v != nullptr) {
                 return nlohmann::json::object({
-                    { u8"type", v->type },
+                    { accessor_type::name, json_serialise(v->type) },
                 });
+            }
+        }
+
+        {
+            // Strings are serialised via dispatching through their name.
+            typedef sensor_property_accessor<sensor_property::id>
+                accessor_type;
+            typedef sensor_selector_regex_node node_type;
+            auto v = dynamic_cast<const node_type *>(value);
+            if (v != nullptr) {
+                return serialise_string(*v, string_properties());
             }
         }
 
@@ -371,13 +446,7 @@ PWROWG_NAMESPACE::sensor_selector::from_class(
  */
 PWROWG_NAMESPACE::sensor_selector
 PWROWG_NAMESPACE::sensor_selector::from_id(_In_z_ const wchar_t *id) {
-    if (id == nullptr) {
-        throw std::invalid_argument("A valid sensor ID must be specified.");
-    }
-
-    return new detail::sensor_selector_regex_node(
-        id,
-        [](const sensor_description& desc) { return desc.id(); });
+    return detail::make_sensor_selector_regex_node<sensor_property::id>(id);
 }
 
 
@@ -407,13 +476,8 @@ PWROWG_NAMESPACE::sensor_selector::from_json(_In_z_ const char *path) {
 PWROWG_NAMESPACE::sensor_selector
 PWROWG_NAMESPACE::sensor_selector::from_label(
         _In_z_ const wchar_t *label) {
-    if (label == nullptr) {
-        throw std::invalid_argument("A valid label must be specified.");
-    }
-
-    return new detail::sensor_selector_regex_node(
-        label,
-        [](const sensor_description& desc) { return desc.label(); });
+    return detail::make_sensor_selector_regex_node<sensor_property::label>(
+        label);
 }
 
 
@@ -423,13 +487,8 @@ PWROWG_NAMESPACE::sensor_selector::from_label(
 PWROWG_NAMESPACE::sensor_selector
 PWROWG_NAMESPACE::sensor_selector::from_name(
         _In_z_ const wchar_t *name) {
-    if (name == nullptr) {
-        throw std::invalid_argument("A valid sensor name must be specified.");
-    }
-
-    return new detail::sensor_selector_regex_node(
-        name,
-        [](const sensor_description& desc) { return desc.name(); });
+    return detail::make_sensor_selector_regex_node<sensor_property::name>(
+        name);
 }
 
 
@@ -439,13 +498,8 @@ PWROWG_NAMESPACE::sensor_selector::from_name(
 PWROWG_NAMESPACE::sensor_selector
 PWROWG_NAMESPACE::sensor_selector::from_path(
         _In_z_ const wchar_t *path) {
-    if (path == nullptr) {
-        throw std::invalid_argument("A valid sensor path must be specified.");
-    }
-
-    return new detail::sensor_selector_regex_node(
-        path,
-        [](const sensor_description& desc) { return desc.path(); });
+    return detail::make_sensor_selector_regex_node<sensor_property::path>(
+        path);
 }
 
 
@@ -465,13 +519,8 @@ PWROWG_NAMESPACE::sensor_selector::from_type(
 PWROWG_NAMESPACE::sensor_selector
 PWROWG_NAMESPACE::sensor_selector::from_vendor(
         _In_z_ const wchar_t *vendor) {
-    if (vendor == nullptr) {
-        throw std::invalid_argument("A valid vendor must be specified.");
-    }
-
-    return new detail::sensor_selector_regex_node(
-        vendor,
-        [](const sensor_description& desc) { return desc.vendor(); });
+    return detail::make_sensor_selector_regex_node<sensor_property::vendor>(
+        vendor);
 }
 
 
@@ -602,6 +651,9 @@ bool PWROWG_DETAIL_NAMESPACE::sensor_selector_type_node::operator ()(
  */
 bool PWROWG_DETAIL_NAMESPACE::sensor_selector_regex_node::operator ()(
         _In_ const sensor_description& desc) const {
-    assert(this->select != nullptr);
-    return std::regex_match(this->select(desc), this->regex);
+    static constexpr auto flags = std::regex_constants::ECMAScript;
+    std::wregex regex(this->pattern, flags);
+
+    const auto value = this->selector(desc);
+    return ((value != nullptr) && std::regex_match(value, regex));
 }
