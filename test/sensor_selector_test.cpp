@@ -7,7 +7,7 @@
 #include "pch.h"
 
 #include <visus/pwrowg/sensor_selector.h>
-#include <visus/pwrowg/nvml_configuration.h>
+#include <visus/pwrowg/marker_configuration.h>
 
 #include <sensor_description_builder.h>
 
@@ -20,17 +20,36 @@ public:
 
     TEST_METHOD(test_conjunction) {
         const auto selection = sensor_selector::conjunction(
-            sensor_selector::from_class(nvml_configuration::id),
-            sensor_selector::from_type(sensor_type::power));
+            sensor_selector::conjunction(
+                sensor_selector::from_class(marker_configuration::id),
+                sensor_selector::from_type(sensor_type::power)),
+            sensor_selector::from_vendor(L"VISUS"));
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::power).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::power)
+                .with_vendor(L"VISUS")
+                .build();
             Assert::IsTrue(selection(desc), L"Selector accepts matching conjunction", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::voltage).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::voltage)
+                .with_vendor(L"VISUS")
+                .build();
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching type", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::power)
+                .with_vendor(L"NVIDIA")
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching vendor", LINE_INFO());
         }
 
         constexpr auto path = L"sensor_selector_test.test_conjunction.json";
@@ -38,26 +57,47 @@ public:
         const auto roundtrip = sensor_selector::from_json(path);
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::power).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::power)
+                .with_vendor(L"VISUS")
+                .build();
             Assert::IsTrue(roundtrip(desc), L"Loaded selector accepts matching conjunction", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).with_type(sensor_type::voltage).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::voltage)
+                .with_vendor(L"VISUS")
+                .build();
             Assert::IsFalse(roundtrip(desc), L"Loaded selector rejects non-matching type", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .with_type(sensor_type::power)
+                .with_vendor(L"NVIDIA")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Selector rejects non-matching vendor", LINE_INFO());
         }
     }
 
     TEST_METHOD(test_class) {
-        const auto selection = sensor_selector::from_class(nvml_configuration::id);
+        const auto selection = sensor_selector::from_class(marker_configuration::id);
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .build();
             Assert::IsTrue(selection(desc), L"Selector accepts matching class", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(guid()).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(guid())
+                .build();
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching class", LINE_INFO());
         }
 
@@ -66,12 +106,16 @@ public:
         const auto roundtrip = sensor_selector::from_json(path);
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(nvml_configuration::id).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(marker_configuration::id)
+                .build();
             Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching class", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_class(guid()).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_class(guid())
+                .build();
             Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching class", LINE_INFO());
         }
     }
@@ -80,12 +124,16 @@ public:
         const auto selection = sensor_selector::from_id(L"testid");
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_id(L"testid").build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_id(L"testid")
+                .build();
             Assert::IsTrue(selection(desc), L"Selector accepts matching ID", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_id(L"thetestid").build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_id(L"thetestid")
+                .build();
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching ID", LINE_INFO());
         }
 
@@ -96,12 +144,16 @@ public:
         const auto selection = sensor_selector::from_label(L".*label");
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_label(L"This is a label").build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_label(L"This is a label")
+                .build();
             Assert::IsTrue(selection(desc), L"Selector accepts matching label", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_label(L"This is wrong").build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_label(L"This is wrong")
+                .build();
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching label", LINE_INFO());
         }
 
@@ -112,17 +164,23 @@ public:
         const auto selection = sensor_selector::from_type(sensor_type::current);
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_type(sensor_type::current).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_type(sensor_type::current)
+                .build();
             Assert::IsTrue(selection(desc), L"Selector accepts matching type", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_type(sensor_type::current | sensor_type::software).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_type(sensor_type::current | sensor_type::software)
+                .build();
             Assert::IsTrue(selection(desc), L"Selector accepts matching type", LINE_INFO());
         }
 
         {
-            const auto desc = detail::sensor_description_builder::create().with_type(sensor_type::software).build();
+            const auto desc = detail::sensor_description_builder::create()
+                .with_type(sensor_type::software)
+                .build();
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching type", LINE_INFO());
         }
 

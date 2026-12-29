@@ -27,8 +27,9 @@ struct sensor_property_accessor;
 /// Specialisation for <see cref="sensor_property::id"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::id> {
+    typedef const wchar_t *value_type;
     static constexpr char *name = u8"id";
-    static inline _Ret_maybenull_z_ const wchar_t *get(
+    static inline _Ret_maybenull_z_ value_type get(
             _In_ const sensor_description& desc) noexcept {
         return desc.id();
     }
@@ -38,8 +39,9 @@ template<> struct sensor_property_accessor<sensor_property::id> {
 /// Specialisation for <see cref="sensor_property::label"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::label> {
+    typedef const wchar_t *value_type;
     static constexpr char *name = u8"label";
-    static inline _Ret_maybenull_z_ const wchar_t *get(
+    static inline _Ret_maybenull_z_ value_type get(
             _In_ const sensor_description& desc) noexcept {
         return desc.label();
     }
@@ -49,8 +51,9 @@ template<> struct sensor_property_accessor<sensor_property::label> {
 /// Specialisation for <see cref="sensor_property::name"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::name> {
+    typedef const wchar_t *value_type;
     static constexpr char *name = u8"name";
-    static inline _Ret_maybenull_z_ const wchar_t *get(
+    static inline _Ret_maybenull_z_ value_type get(
             _In_ const sensor_description& desc) noexcept {
         return desc.name();
     }
@@ -60,8 +63,9 @@ template<> struct sensor_property_accessor<sensor_property::name> {
 /// Specialisation for <see cref="sensor_property::path"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::path> {
+    typedef const wchar_t *value_type;
     static constexpr char *name = u8"path";
-    static inline _Ret_maybenull_z_ const wchar_t *get(
+    static inline _Ret_maybenull_z_ value_type get(
             _In_ const sensor_description& desc) noexcept {
         return desc.path();
     }
@@ -74,8 +78,9 @@ template<> struct sensor_property_accessor<sensor_property::path> {
 /// Specialisation for <see cref="sensor_property::sensor_class"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::sensor_class> {
+    typedef guid value_type;
     static constexpr char *name = u8"class";
-    static inline const guid& get(
+    static inline const value_type& get(
             _In_ const sensor_description& desc) noexcept {
         return desc.sensor_class();
     }
@@ -85,8 +90,9 @@ template<> struct sensor_property_accessor<sensor_property::sensor_class> {
 /// Specialisation for <see cref="sensor_property::sensor_type"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::sensor_type> {
+    typedef sensor_type value_type;
     static constexpr char *name = u8"type";
-    static inline sensor_type get(
+    static inline value_type get(
             _In_ const sensor_description& desc) noexcept {
         return desc.sensor_type();
     }
@@ -96,8 +102,9 @@ template<> struct sensor_property_accessor<sensor_property::sensor_type> {
 /// Specialisation for <see cref="sensor_property::vendor"/>.
 /// </summary>
 template<> struct sensor_property_accessor<sensor_property::vendor> {
+    typedef const wchar_t *value_type;
     static constexpr char *name = u8"vendor";
-    static inline _Ret_maybenull_z_ const wchar_t *get(
+    static inline _Ret_maybenull_z_ value_type get(
             _In_ const sensor_description& desc) noexcept {
         return desc.vendor();
     }

@@ -134,11 +134,12 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
         sensor_property::id,
         sensor_property::label,
         sensor_property::name,
-        sensor_property::path> string_properties;
+        sensor_property::path,
+        sensor_property::vendor> string_properties;
     typedef sensor_selector_node *value_type;
 
     template<sensor_property P, sensor_property... Ps>
-    static inline sensor_selector_regex_node *deserialise_string(
+    static inline sensor_selector_regex_node *deserialise(
             _In_ const nlohmann::json& json,
             _In_ const property_list<P, Ps...>) {
         typedef sensor_property_accessor<P> accessor_type;
@@ -151,12 +152,14 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
                 &accessor_type::get);
         }
 
-        return deserialise_string(json, property_list<Ps...>());
+        return deserialise(json, property_list<Ps...>());
     }
 
-    static inline constexpr sensor_selector_regex_node *deserialise_string(
+    static inline sensor_selector_regex_node *deserialise(
             _In_ const nlohmann::json& json,
             _In_ const property_list<>) noexcept {
+        PWROWG_TRACE("No property matching any of the string properties was "
+            "found in the JSON object during deserialisation.");
         return nullptr;
     }
 
@@ -218,7 +221,7 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
 
         {
             // String properties are handled by dispatching via their type.
-            auto retval = deserialise_string(json, string_properties());
+            auto retval = deserialise(json, string_properties());
             if (retval != nullptr) {
                 return retval;
             }
@@ -230,23 +233,25 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
     }
 
     template<sensor_property P, sensor_property... Ps>
-    static inline nlohmann::json serialise_string(
+    static inline nlohmann::json serialise(
             _In_ const sensor_selector_regex_node& node,
             _In_ const property_list<P, Ps...>) {
         typedef sensor_property_accessor<P> accessor_type;
 
         if (node.selector == &accessor_type::get) {
             return nlohmann::json::object({
-                { accessor_type::name, node.pattern },
+                { accessor_type::name, json_serialise(node.pattern) },
             });
         }
 
-        return serialise_string(node, property_list<Ps...>());
+        return serialise(node, property_list<Ps...>());
     }
 
-    static inline nlohmann::json serialise_string(
+    static inline nlohmann::json serialise(
             _In_ const sensor_selector_regex_node& node,
             _In_ const property_list<>) noexcept {
+        PWROWG_TRACE("No property matching property accessor for any of the "
+            "declared string properties was found during sserialisation.");
         return nlohmann::json();
     }
 
@@ -326,7 +331,10 @@ template<> struct json_serialiser<sensor_selector_node *, false, false> final {
             typedef sensor_selector_regex_node node_type;
             auto v = dynamic_cast<const node_type *>(value);
             if (v != nullptr) {
-                return serialise_string(*v, string_properties());
+                auto retval = serialise(*v, string_properties());
+                if (retval != nullptr) {
+                    return retval;
+                }
             }
         }
 
