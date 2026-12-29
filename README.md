@@ -110,9 +110,7 @@ The JSON file allows for specifying complex expression trees like the following,
                 { "vendor": "Intel" }
             ]
         },
-        { "!":
-            { "type": 4 }
-        }
+        { "!": { "type": 4 } }
     ]
 }
 ```
