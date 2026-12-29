@@ -402,6 +402,101 @@ public:
         }
     }
 
+    TEST_METHOD(test_tree) {
+        const auto selection = sensor_selector::conjunction(
+            sensor_selector::conjunction(
+                sensor_selector::from_type(sensor_type::software),
+                sensor_selector::disjunction(
+                    sensor_selector::from_vendor(L"AMD"),
+                    sensor_selector::from_vendor(L"Intel"))),
+                sensor_selector::negation(
+                    sensor_selector::from_type(sensor_type::cpu)));
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"AMD")
+                .with_type(sensor_type::software | sensor_type::gpu)
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts AMD GPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"Intel")
+                .with_type(sensor_type::software | sensor_type::gpu)
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts Intel GPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"NVIDIA")
+                .with_type(sensor_type::software | sensor_type::gpu)
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects NVIDIA GPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"AMD")
+                .with_type(sensor_type::software | sensor_type::cpu)
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects AMD CPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"Intel")
+                .with_type(sensor_type::software | sensor_type::cpu)
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects Intel CPU", LINE_INFO());
+        }
+
+        constexpr auto path = L"sensor_selector_test.test_tree.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"AMD")
+                .with_type(sensor_type::software | sensor_type::gpu)
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts AMD GPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"Intel")
+                .with_type(sensor_type::software | sensor_type::gpu)
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts Intel GPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"NVIDIA")
+                .with_type(sensor_type::software | sensor_type::gpu)
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects NVIDIA GPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"AMD")
+                .with_type(sensor_type::software | sensor_type::cpu)
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects AMD CPU", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_vendor(L"Intel")
+                .with_type(sensor_type::software | sensor_type::cpu)
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects Intel CPU", LINE_INFO());
+        }
+    }
+
     TEST_METHOD(test_type) {
         const auto selection = sensor_selector::from_type(sensor_type::current);
 
