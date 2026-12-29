@@ -137,7 +137,23 @@ public:
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching ID", LINE_INFO());
         }
 
-        selection.save("sensor_selector_test.test_id.json");
+        constexpr auto path = L"sensor_selector_test.test_id.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_id(L"testid")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching ID", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_id(L"thetestid")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching ID", LINE_INFO());
+        }
     }
 
     TEST_METHOD(test_label) {
@@ -157,7 +173,23 @@ public:
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching label", LINE_INFO());
         }
 
-        selection.save(L"sensor_selector_test.test_label.json");
+        constexpr auto path = L"sensor_selector_test.test_label.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_label(L"This is a label")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching label", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_label(L"This is wrong")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching label", LINE_INFO());
+        }
     }
 
     TEST_METHOD(test_type) {
@@ -184,7 +216,30 @@ public:
             Assert::IsFalse(selection(desc), L"Selector rejects non-matching type", LINE_INFO());
         }
 
-        selection.save(L"sensor_selector_test.test_type.json");
+        constexpr auto path = L"sensor_selector_test.test_type.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_type(sensor_type::current)
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching type", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_type(sensor_type::current | sensor_type::software)
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching type", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_type(sensor_type::software)
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching type", LINE_INFO());
+        }
     }
 };
 
