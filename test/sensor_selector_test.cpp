@@ -258,6 +258,54 @@ public:
         }
     }
 
+    TEST_METHOD(test_path) {
+        const auto selection = sensor_selector::from_path(L".*/crowbar/.*");
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_path(L"/crowbar/Gedübel")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts matching path", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_path(L"/crowbar")
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects non-matching path", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects empty path", LINE_INFO());
+        }
+
+        constexpr auto path = L"sensor_selector_test.test_path.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_path(L"/crowbar/Gedübel")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts matching path", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_path(L"/crowbar")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects non-matching path", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects empty path", LINE_INFO());
+        }
+    }
+
     TEST_METHOD(test_name) {
         const auto selection = sensor_selector::from_name(L"Dübel");
 
@@ -303,6 +351,54 @@ public:
             const auto desc = detail::sensor_description_builder::create()
                 .build();
             Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects empty name", LINE_INFO());
+        }
+    }
+
+    TEST_METHOD(test_negation) {
+        const auto selection = sensor_selector::negation(sensor_selector::from_name(L"Dübel"));
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Dübel")
+                .build();
+            Assert::IsFalse(selection(desc), L"Selector rejects matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Brechstange")
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts non-matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .build();
+            Assert::IsTrue(selection(desc), L"Selector accepts empty name", LINE_INFO());
+        }
+
+        constexpr auto path = L"sensor_selector_test.test_negation.json";
+        selection.save(path);
+        const auto roundtrip = sensor_selector::from_json(path);
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Dübel")
+                .build();
+            Assert::IsFalse(roundtrip(desc), L"Roundtrip rejects matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .with_name(L"Brechstange")
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts non-matching name", LINE_INFO());
+        }
+
+        {
+            const auto desc = detail::sensor_description_builder::create()
+                .build();
+            Assert::IsTrue(roundtrip(desc), L"Roundtrip accepts empty name", LINE_INFO());
         }
     }
 
