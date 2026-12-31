@@ -83,9 +83,9 @@ If you want to use it by yourself, you need to
 2. seek to the position of the register. This is dependent on the hardware. Known registers are hard coded in the `visus::pwrowg::detail::msr_sensor` implementation;
 3. read a single `std::uint64_t` from this address.
 
-The read operation will fail with `STATUS_END_OF_FILE` if the offset representing the register exceeds 32 bits. It will fail with `STATUS_NOT_SUPPORTED` is reading the MSR caused a machine check exception. This happens if the register is not supported on the hardware.
+The read operation will fail with `STATUS_END_OF_FILE` if the offset representing the register exceeds 32 bits. It will fail with `STATUS_NOT_SUPPORTED` if reading the MSR caused a machine check exception. This happens if the register is not supported on the hardware.
 
-If the output buffer is too small to hold at least 64 bits, the read will succeed, but the output will be truncated.
+If the output buffer is too small to hold at least 64 bits, the read will succeed, but the output will be truncated. Note that all reads must be atomic as the offset is the register, not a real offset into the output. Therefore, you cannot read incrementally from the driver.
 
 Please be aware that the RAPL MSRs typically do not provide data that are directly usable, but they must be transformed into a commonly used quantity by applying a divisor that can be read using the driver, too.
 
