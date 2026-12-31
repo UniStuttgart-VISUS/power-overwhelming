@@ -21,6 +21,9 @@ In order to build the driver, the [Windows Driver Kit (WDK)](https://learn.micro
 > **Note**
 > The CMake build process will automatically choose the latest version of the driver kit, so make sure that this version can build drivers supported on your target machine.
 
+> **Note**
+> Depending on the version of the WDK installed, the KMDF version might differ from the default. Change the `PWROWG_KmdfVersion` variable appropriately in this case.
+
 You must enable building the driver using the `PWROWG_BuildDriver` option, which is disabled by default. If enabled, the driver will be built and all files required to install it will be generated in or copied to the binary directory. These files include
 * the driver binary `pwrowgrapldrv.sys`
 * the INF file configuring the installation
@@ -75,15 +78,16 @@ in an elevated command prompt.
 ## Usage
 The `visus::power_overwhelming::msr_sensor` will detect the presence of the driver by itself and provide access to RAPL data.
 
-If you want to use it by yourself, you just need to
+If you want to use it by yourself, you need to
 1. open a file handle for `\\.\PowerOverwhelmingRaplMsrs\<core>` where `<core>` is the zero-based index of the logical CPU you want to query;
-2. seek to the position of the register. This is dependent on the hardware. You can find the registers we know of in [RaplMsr.cpp](RaplMsr.cpp);
+2. seek to the position of the register. This is dependent on the hardware. Known registers are hard coded in the `visus::pwrowg::detail::msr_sensor` implementation;
 3. read a single `std::uint64_t` from this address.
 
-Please be aware that the RAPL MSRs typically do not provide data that are directly usable, but they must be transformed into a commonly used quantity by applying a divisor that can be read using the driver, too.
+The read operation will fail with `STATUS_END_OF_FILE` if the offset representing the register exceeds 32 bits. It will fail with `STATUS_NOT_SUPPORTED` if reading the MSR caused a machine check exception. This happens if the register is not supported on the hardware.
 
-> **Warning**
-> Issuing a read on a machine-specific register that does not exist will cause a bug check (bluescreen)!
+If the output buffer is too small to hold at least 64 bits, the read will succeed, but the output will be truncated. Note that all reads must be atomic as the offset is the register, not a real offset into the output. Therefore, you cannot read incrementally from the driver.
+
+Please be aware that the RAPL MSRs typically do not provide data that are directly usable, but they must be transformed into a commonly used quantity by applying a divisor that can be read using the driver, too.
 
 ## Debugging the driver
 1. [Setup the Kernel debugger](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debug-universal-drivers---step-by-step-lab--echo-kernel-mode-)

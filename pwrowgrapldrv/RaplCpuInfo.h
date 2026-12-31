@@ -35,3 +35,17 @@ struct RaplCpuInfo {
     __int8 Stepping;
     RaplCpuVendor Vendor;
 };
+
+
+/// <summary>
+/// Retrieve all members of <see cref="RaplCpuInfo" /> for the CPU the calling
+/// thread is running on.
+/// </summary>
+/// <param name="dst">A pointer to a <see cref="RaplCpuInfo" /> to retrieve
+/// the CPU vendor and model information.</param>
+/// <returns><c>STATUS_SUCCESS</c> in case of success,
+/// <c>STATUS_INVALID_PARAMETER</c> if <paramref name="dst" /> is
+/// <c>nullptr</c>,
+/// <c>STATUS_UNSUCCESSFUL</c> if the CPU does not allow for retrieving the
+/// family and model.</returns>
+NTSTATUS RaplGetCpuInfo(_In_ RaplCpuInfo& dst);

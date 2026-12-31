@@ -20,7 +20,7 @@ source_group("INF Files" FILES  ${InfFiles})
 
 # Define the target if we fulfil the requirements.
 if (WDK_FOUND)
-    set(PWROWG_KmdfVersion "1.11" CACHE STRING "The version of the Kernel Mode Driver Framework to use")
+    set(PWROWG_KmdfVersion "1.15" CACHE STRING "The version of the Kernel Mode Driver Framework to use")
     mark_as_advanced(PWROWG_KmdfVersion)
     set(PWROWG_StampInfPath "${WDK_ROOT}/bin/${WDK_VERSION}/${WDK_PLATFORM}/stampinf.exe" CACHE STRING "Path to the stampinf tool")
     mark_as_advanced(PWROWG_StampInfPath)

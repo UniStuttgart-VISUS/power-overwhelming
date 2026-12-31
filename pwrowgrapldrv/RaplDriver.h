@@ -17,11 +17,6 @@
 /// This block of custom data is attached to the root driver object.
 /// </summary>
 typedef struct _RAPL_DRIVER_CONTEXT {
-    /// <summary>
-    /// Indicates that MSR addresses should not be filtered by the driver, but
-    /// just passed through as is.
-    /// </summary>
-    bool AllowAllMsrs;
 } RAPL_DRIVER_CONTEXT, *PRAPL_DRIVER_CONTEXT;
 
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(RAPL_DRIVER_CONTEXT, GetRaplDriverContext)
@@ -51,20 +46,6 @@ typedef struct _RAPL_FILE_CONTEXT {
     /// The core for which the MSR reads have been requested.
     /// </summary>
     __int32 Core;
-
-    /// <summary>
-    /// The number of MSRs we found valid for the specified core.
-    /// </summary>
-    /// <remarks>
-    /// If this is zero and the context still exists, the read operation should
-    /// not check the register, but assume the caller knows what he is doing.
-    /// </remarks>
-    SIZE_T CountMsrs;
-
-    /// <summary>
-    /// The register indices of the MSRs we found valid for the specified core.
-    /// </summary>
-    _Field_size_(CountMsrs) unsigned __int32 *Msrs;
 } RAPL_FILE_CONTEXT, *PRAPL_FILE_CONTEXT;
 
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(RAPL_FILE_CONTEXT, GetRaplFileContext)
@@ -85,6 +66,6 @@ extern "C" EVT_WDF_DEVICE_FILE_CREATE RaplCreate;
 extern "C" NTSTATUS RaplDeviceAdd(_In_ WDFDRIVER driver,
     _In_ PWDFDEVICE_INIT deviceInit);
 extern "C" EVT_WDF_DRIVER_UNLOAD RaplDriverUnload;
-extern "C" EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL RaplIoDeviceControl;
+//extern "C" EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL RaplIoDeviceControl;
 extern "C" EVT_WDF_IO_QUEUE_IO_READ RaplRead;
 extern "C" EVT_WDF_DEVICE_SHUTDOWN_NOTIFICATION RaplShutdown;

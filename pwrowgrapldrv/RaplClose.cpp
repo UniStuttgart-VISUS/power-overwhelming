@@ -1,5 +1,5 @@
 ﻿// <copyright file="RaplClose.cpp" company="Visualisierungsinstitut der Universität Stuttgart">
-// Copyright © 2023 - 2024 Visualisierungsinstitut der Universität Stuttgart.
+// Copyright © 2023 - 2026 Visualisierungsinstitut der Universität Stuttgart.
 // Licensed under the MIT licence. See LICENCE file for details.
 // </copyright>
 // <author>Christoph Müller</author>
@@ -23,12 +23,4 @@
 extern "C" void RaplClose(IN WDFFILEOBJECT fileObject) {
     ASSERT(fileObject != nullptr);
     PAGED_CODE();
-
-    const auto context = ::GetRaplFileContext(fileObject);
-    if ((context != nullptr) && (context->Msrs != nullptr)) {
-        KdPrint(("[PWROWG] Free MSR list 0x%p\r\n", context->Msrs));
-        ::ExFreePoolWithTag(context->Msrs, RAPL_POOL_TAG);
-        context->CountMsrs = 0;
-        context->Msrs = nullptr;
-    }
 }
