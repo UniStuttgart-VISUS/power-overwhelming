@@ -101,7 +101,7 @@ extern "C" NTSTATUS RaplDeviceAdd(_In_ WDFDRIVER driver,
         WDF_IO_QUEUE_CONFIG ioQueueConfig{ 0 };
         WDF_IO_QUEUE_CONFIG_INIT_DEFAULT_QUEUE(&ioQueueConfig,
             WdfIoQueueDispatchSequential);
-        ioQueueConfig.EvtIoDeviceControl = ::RaplIoDeviceControl;
+        //ioQueueConfig.EvtIoDeviceControl = ::RaplIoDeviceControl;
         ioQueueConfig.EvtIoRead = ::RaplRead;
 
         WDF_OBJECT_ATTRIBUTES_INIT(&attributes);

@@ -18,7 +18,6 @@
 #pragma alloc_text(PAGE, RaplCreate)
 #pragma alloc_text(PAGE, RaplDeviceAdd)
 #pragma alloc_text(PAGE, RaplDriverUnload)
-#pragma alloc_text(PAGE, RaplIoDeviceControl)
 #pragma alloc_text(PAGE, RaplRead)
 #pragma alloc_text(PAGE, RaplShutdown)
 #endif /* defined(ALLOC_PRAGMA) */
@@ -63,27 +62,27 @@ extern "C" NTSTATUS DriverEntry(_In_ PDRIVER_OBJECT driverObject,
     }
     KdPrint(("[PWROWG] WdfDriverCreate result: 0x%x\r\n", status));
 
-    // Initialise the context.
-    if (NT_SUCCESS(status)) {
-        auto context = ::GetRaplDriverContext(driver);
-        ASSERT(context != nullptr);
+    //// Initialise the context.
+    //if (NT_SUCCESS(status)) {
+    //    auto context = ::GetRaplDriverContext(driver);
+    //    ASSERT(context != nullptr);
 
-        // Note: reading the AllowAllMsrs flag from the registry is a non-fatal
-        // error. If we cannot read it, we just disable it, because this is
-        // the reasonable default.
-        {
-            DECLARE_CONST_UNICODE_STRING(n, L"AllowAllMsrs");
-            ULONG v = 0;
-            if (NT_SUCCESS(::RaplQueryRegistryParameterUlong(v, driver, n))) {
-                KdPrint(("[PWROWG] AllowAllMsrs parameter is: %d\r\n", v));
-                context->AllowAllMsrs = (v != 0);
+    //    // Note: reading the AllowAllMsrs flag from the registry is a non-fatal
+    //    // error. If we cannot read it, we just disable it, because this is
+    //    // the reasonable default.
+    //    {
+    //        DECLARE_CONST_UNICODE_STRING(n, L"AllowAllMsrs");
+    //        ULONG v = 0;
+    //        if (NT_SUCCESS(::RaplQueryRegistryParameterUlong(v, driver, n))) {
+    //            KdPrint(("[PWROWG] AllowAllMsrs parameter is: %d\r\n", v));
+    //            context->AllowAllMsrs = (v != 0);
 
-            } else {
-                KdPrint(("[PWROWG] Defaulting to AllowAllMsrs = false\r\n"));
-                context->AllowAllMsrs = false;
-            }
-        }
-    }
+    //        } else {
+    //            KdPrint(("[PWROWG] Defaulting to AllowAllMsrs = false\r\n"));
+    //            context->AllowAllMsrs = false;
+    //        }
+    //    }
+    //}
 
     // TODO: configure tracing
     //if (NT_SUCCESS(status)) {
