@@ -9,7 +9,6 @@
 #include <wdf.h>
 
 #include "RaplDriver.h"
-#include "RaplMsr.h"
 #include "RaplThreadAffinity.h"
 
 
@@ -61,16 +60,6 @@ extern "C" void RaplRead(_In_ WDFQUEUE queue, _In_ WDFREQUEST request,
         status = STATUS_END_OF_FILE;
     }
 
-    if (NT_SUCCESS(status)) {
-        ASSERT(offset.HighPart == 0);
-        if (!::RaplIsRegisterSupported(offset.LowPart, context->Msrs,
-                context->CountMsrs)) {
-            KdPrint(("[PWROWG] Register 0x%x is not supported on this "
-                "CPU.\r\n", offset.LowPart));
-            status = STATUS_END_OF_FILE;
-        }
-    }
-
     // Retrieve the output buffer where we should put the data.
     if (NT_SUCCESS(status)) {
         status = ::WdfRequestRetrieveOutputBuffer(request, bytesRead, &output,
@@ -89,12 +78,18 @@ extern "C" void RaplRead(_In_ WDFQUEUE queue, _In_ WDFREQUEST request,
     // is the only reason for this whole driver existing ...
     unsigned __int64 data = 0;
     if (NT_SUCCESS(status)) {
-        data = __readmsr(offset.LowPart);
-        KdPrint(("[PWROWG] Read 0x%I64x from register 0x%x\r\n", data,
-            offset.LowPart));
+        __try {
+            data = __readmsr(offset.LowPart);
+            KdPrint(("[PWROWG] Read 0x%I64x from register 0x%x\r\n", data,
+                offset.LowPart));
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            KdPrint(("[PWROWG] Reading MSR 0x%x failed\r\n", offset.LowPart));
+            status = STATUS_NOT_SUPPORTED;
+        }
     }
 
-    // Restore previous thread affinity.
+    // Restore previous thread affinity. This is independent of whether the read
+    // succeeded or not.
     if (restoreAffinity) {
         KdPrint(("[PWROWG] Restoring original thread affinity.\r\n"));
         ::KeSetSystemGroupAffinityThread(&originalAffinity, nullptr);
